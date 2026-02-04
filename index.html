@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Be My Valentine?</title>
+<style>
+   :root { --bg1:#fff0f6; --bg2:#ffe8cc; }
+   body {
+     margin: 0;
+     font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+     min-height: 100vh;
+     display: grid;
+     place-items: center;
+     background: radial-gradient(circle at 20% 20%, var(--bg1), transparent 45%),
+                 radial-gradient(circle at 80% 30%, var(--bg2), transparent 50%),
+                 #fff;
+     overflow: hidden;
+   }
+   .card {
+     width: min(560px, 92vw);
+     background: rgba(255,255,255,.85);
+     border: 1px solid rgba(0,0,0,.08);
+     border-radius: 24px;
+     box-shadow: 0 18px 45px rgba(0,0,0,.08);
+     padding: 28px 24px 22px;
+     text-align: center;
+     backdrop-filter: blur(8px);
+   }
+   h1 { margin: 0 0 6px; font-size: 34px; }
+   p  { margin: 0 0 18px; color: rgba(0,0,0,.65); }
+   .btnrow {
+     display: flex;
+     gap: 14px;
+     justify-content: center;
+     align-items: center;
+     margin-top: 14px;
+     position: relative;
+     height: 80px; /* reserve space for the moving No button */
+     touch-action: none; /* helps on mobile */
+   }
+   button {
+     border: none;
+     border-radius: 14px;
+     padding: 14px 18px;
+     font-size: 16px;
+     cursor: pointer;
+     transition: transform .08s ease;
+     user-select: none;
+     -webkit-tap-highlight-color: transparent;
+   }
+   button:active { transform: scale(.98); }
+   #yesBtn {
+     background: #ff4d6d;
+     color: white;
+     font-weight: 700;
+     box-shadow: 0 10px 25px rgba(255,77,109,.25);
+   }
+   /* "No" is absolutely positioned so it can move anywhere inside the arena */
+   #noBtn {
+     position: absolute;
+     left: 55%;
+     top: 10px;
+     background: #343a40;
+     color: #fff;
+   }
+   .result {
+     margin-top: 14px;
+     font-weight: 700;
+     font-size: 18px;
+     min-height: 24px;
+   }
+   .small {
+     margin-top: 8px;
+     font-size: 12px;
+     color: rgba(0,0,0,.55);
+     min-height: 16px;
+   }
+</style>
+</head>
+<body>
+<div class="card">
+<h1>Will you be my Valentine? 💘</h1>
+<p>Choose wisely 😇</p>
+<div class="btnrow" id="arena">
+<button id="yesBtn">Yes</button>
+<button id="noBtn" aria-label="No (good luck clicking me)">No</button>
+</div>
+<div class="result" id="result"></div>
+<div class="small" id="small"></div>
+</div>
+<script>
+   const arena  = document.getElementById('arena');
+   const noBtn  = document.getElementById('noBtn');
+   const yesBtn = document.getElementById('yesBtn');
+   const result = document.getElementById('result');
+   const small  = document.getElementById('small');
+   // --- Tweaks ---
+   const PADDING = 8;              // keep button away from edges
+   const EVADE_DISTANCE = 130;     // how close (px) before it dodges
+   const ALLOW_NO_AFTER = 0;       // set to e.g. 12 to allow "No" after 12 dodges (0 = never)
+   // -------------
+   let dodges = 0;
+   function moveNoButton() {
+     const rect = arena.getBoundingClientRect();
+     const btn  = noBtn.getBoundingClientRect();
+     const maxX = rect.width  - btn.width  - PADDING;
+     const maxY = rect.height - btn.height - PADDING;
+     const x = Math.random() * maxX + PADDING;
+     const y = Math.random() * maxY + PADDING;
+     noBtn.style.left = `${x}px`;
+     noBtn.style.top  = `${y}px`;
+   }
+   function distanceToButton(x, y) {
+     const b = noBtn.getBoundingClientRect();
+     const cx = (b.left + b.right) / 2;
+     const cy = (b.top + b.bottom) / 2;
+     return Math.hypot(x - cx, y - cy);
+   }
+   function pointInsideArena(x, y) {
+     const r = arena.getBoundingClientRect();
+     return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+   }
+   function maybeEvade(x, y) {
+     if (!pointInsideArena(x, y)) return;
+     if (ALLOW_NO_AFTER && dodges >= ALLOW_NO_AFTER) return;
+     if (distanceToButton(x, y) < EVADE_DISTANCE) {
+       dodges++;
+       moveNoButton();
+       small.textContent = `No attempts: ${dodges}`;
+     }
+   }
+   // Desktop: evade on mouse move
+   window.addEventListener('mousemove', (e) => {
+     maybeEvade(e.clientX, e.clientY);
+   }, { passive: true });
+   // Mobile: evade on touch
+   window.addEventListener('touchstart', (e) => {
+     const t = e.touches[0];
+     if (!t) return;
+     maybeEvade(t.clientX, t.clientY);
+   }, { passive: true });
+   window.addEventListener('touchmove', (e) => {
+     const t = e.touches[0];
+     if (!t) return;
+     maybeEvade(t.clientX, t.clientY);
+   }, { passive: true });
+   // If they somehow click/tap "No"
+   noBtn.addEventListener('click', (e) => {
+     if (ALLOW_NO_AFTER && dodges >= ALLOW_NO_AFTER) {
+       result.textContent = "Okay okay 😭 Respect. (Still… coffee?)";
+       small.textContent = "";
+     } else {
+       e.preventDefault();
+       moveNoButton();
+     }
+   });
+   // Yes flow
+   yesBtn.addEventListener('click', () => {
+     result.textContent = "YAYYYYY 💖 It's a date!!!";
+     small.textContent = "";
+     noBtn.disabled = true;
+     noBtn.style.opacity = "0.35";
+     noBtn.style.cursor = "not-allowed";
+     yesBtn.textContent = "Approved ✅";
+     yesBtn.disabled = true;
+   });
+   // Initial placement + keep inside on resize/orientation change
+   moveNoButton();
+   window.addEventListener('resize', moveNoButton, { passive: true });
+</script>
+</body>
+</html>
